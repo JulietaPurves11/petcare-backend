@@ -15,6 +15,9 @@ router.post('/', requireRole([Role.ADMIN, Role.VET]), MedicalRecordController.cr
 // Ver historia clínica de una mascota (Cliente dueño o personal)
 router.get('/pet/:petId', MedicalRecordController.getByPet);
 
+// Actualizar un registro (Solo Vet o Admin)
+router.patch('/:id', requireRole([Role.ADMIN, Role.VET]), MedicalRecordController.update);
+
 // Eliminar registro (Solo Admin)
 router.delete('/:id', requireRole([Role.ADMIN]), MedicalRecordController.delete);
 

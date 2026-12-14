@@ -1,6 +1,22 @@
 import { prisma } from '../config/db';
 import { RecordType } from '@prisma/client';
 
+export interface MedicalRecordUpdateData {
+  type?: RecordType;
+  title?: string;
+  appliedDate?: string;
+  dueDate?: string | null;
+  notes?: string | null;
+  veterinarian?: string | null;
+}
+
+export class MedicalRecordNotFoundError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MedicalRecordNotFoundError';
+  }
+}
+
 export class MedicalRecordService {
   // 1. Registrar una consulta, vacuna o tratamiento
   static async createRecord(data: {
@@ -53,6 +69,34 @@ export class MedicalRecordService {
     return prisma.medicalRecord.findMany({
       where: { petId },
       orderBy: { appliedDate: 'desc' },
+    });
+  }
+
+  static async updateRecord(recordId: string, data: MedicalRecordUpdateData) {
+    const record = await prisma.medicalRecord.findUnique({
+      where: { id: recordId },
+      select: { id: true },
+    });
+
+    if (!record) {
+      throw new MedicalRecordNotFoundError('El registro médico no existe.');
+    }
+
+    return prisma.medicalRecord.update({
+      where: { id: recordId },
+      data: {
+        ...data,
+        appliedDate: data.appliedDate ? new Date(data.appliedDate) : undefined,
+        dueDate:
+          data.dueDate === undefined
+            ? undefined
+            : data.dueDate
+              ? new Date(data.dueDate)
+              : null,
+      },
+      include: {
+        pet: { select: { name: true, species: true } },
+      },
     });
   }
 

@@ -4,6 +4,7 @@ import petRoutes from './pet.routes';
 import serviceRoutes from './service.routes';
 import appointmentRoutes from './appointment.routes';
 import medicalRecordRoutes from './medical-record.routes';
+import userRoutes from './user.routes';
 
 const router = Router();
 
@@ -22,4 +23,5 @@ router.use('/pets', petRoutes);
 router.use('/services', serviceRoutes);
 router.use('/appointments', appointmentRoutes);
 router.use('/medical-records', medicalRecordRoutes);
+router.use('/users', userRoutes);
 export default router;

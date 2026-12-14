@@ -42,26 +42,40 @@ model User {
   fullName  String
   phone     String?
   role      Role     @default(CLIENT)
+  isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  pets         Pet[]
-  appointments Appointment[]
+  pets                Pet[]
+  appointments        Appointment[]
+  passwordResetTokens PasswordResetToken[]
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
 
 model Pet {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   name      String
-  species   String   // "Perro", "Gato", etc.
+  species   String // "Perro", "Gato", etc.
   breed     String?
   birthDate DateTime?
   weight    Float?
   photoUrl  String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
-  ownerId   String
-  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId String
+  owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   appointments   Appointment[]
   medicalRecords MedicalRecord[]
@@ -69,10 +83,11 @@ model Pet {
 
 model Service {
   id              String   @id @default(uuid())
-  name            String   // Ej: "Peluquería Completa", "Consulta General"
+  name            String // Ej: "Peluquería Completa", "Consulta General"
   description     String?
-  durationMinutes Int      // Ej: 45
+  durationMinutes Int // Ej: 45
   price           Float
+  isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -87,26 +102,26 @@ model Appointment {
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  petId     String
-  pet       Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  petId String
+  pet   Pet    @relation(fields: [petId], references: [id], onDelete: Cascade)
 
   serviceId String
-  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
 }
 
 model MedicalRecord {
-  id          String     @id @default(uuid())
-  type        RecordType
-  title       String     // Ej: "Vacuna Antirrábica", "Control Anual"
-  appliedDate DateTime   @default(now())
-  dueDate     DateTime?  // Fecha del próximo refuerzo
-  notes       String?
-  veterinarian String?   // Nombre del veterinario que la aplicó
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  id           String     @id @default(uuid())
+  type         RecordType
+  title        String // Ej: "Vacuna Antirrábica", "Control Anual"
+  appliedDate  DateTime   @default(now())
+  dueDate      DateTime? // Fecha del próximo refuerzo
+  notes        String?
+  veterinarian String? // Nombre del veterinario que la aplicó
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
   petId String
   pet   Pet    @relation(fields: [petId], references: [id], onDelete: Cascade)

@@ -1,18 +1,34 @@
 import nodemailer from 'nodemailer';
 
-// Transporter configurable con bypass TLS para entorno de desarrollo
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || 'smtp.gmail.com',
-  port: Number(process.env.SMTP_PORT) || 587,
-  secure: false, // true para puerto 465, false para 587
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-  tls: {
-    rejectUnauthorized: false, // Permite certificados no verificados en desarrollo
-  },
-});
+let transporter: ReturnType<typeof nodemailer.createTransport> | null = null;
+
+const getTransporter = () => {
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  if (!user || !pass) throw new Error('El servicio de correo no está configurado.');
+
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      port: Number(process.env.SMTP_PORT) || 587,
+      secure: Number(process.env.SMTP_PORT) === 465,
+      auth: { user, pass },
+    });
+  }
+  return transporter;
+};
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    };
+    return entities[character];
+  });
 
 export class EmailService {
   // 1. Email de Bienvenida al Registrarse
@@ -20,7 +36,7 @@ export class EmailService {
     if (!process.env.SMTP_USER) return;
 
     try {
-      await transporter.sendMail({
+      await getTransporter().sendMail({
         from: `"PetCare 🐾" <${process.env.SMTP_USER}>`,
         to: toEmail,
         subject: '¡Bienvenido a PetCare!',
@@ -39,17 +55,42 @@ export class EmailService {
     }
   }
 
+  static async sendPasswordResetEmail(toEmail: string, userName: string, resetUrl: string) {
+    const smtpUser = process.env.SMTP_USER;
+    if (!smtpUser || !process.env.SMTP_PASS) {
+      throw new Error('El servicio de correo no está configurado.');
+    }
+
+    await getTransporter().sendMail({
+      from: `"PetCare" <${smtpUser}>`,
+      to: toEmail,
+      subject: 'Restablece tu contraseña de PetCare',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1f2937;">
+          <h2 style="color: #1B5E4B;">Restablecer contraseña</h2>
+          <p>Hola ${escapeHtml(userName)}, recibimos una solicitud para cambiar la contraseña de tu cuenta de PetCare.</p>
+          <p><a href="${escapeHtml(resetUrl)}" style="display: inline-block; padding: 12px 18px; border-radius: 10px; background: #1B5E4B; color: #fff; text-decoration: none;">Crear nueva contraseña</a></p>
+          <p>El enlace vence en 30 minutos y solo puede usarse una vez. Si no solicitaste este cambio, puedes ignorar este mensaje.</p>
+          <p style="font-size: 12px; color: #6b7280;">Por seguridad, no compartas este enlace.</p>
+        </div>
+      `,
+    });
+  }
+
   // 2. Email de Confirmación de Reserva de Turno
   static async sendAppointmentConfirmation(toEmail: string, userName: string, petName: string, serviceName: string, dateTime: Date) {
     if (!process.env.SMTP_USER) return;
 
-    const formattedDate = new Date(dateTime).toLocaleString('es-AR', {
-      dateStyle: 'full',
-      timeStyle: 'short',
+    const appointmentDate = new Date(dateTime);
+    const formattedDate = appointmentDate.toLocaleDateString('es-AR', { dateStyle: 'full' });
+    const formattedTime = appointmentDate.toLocaleTimeString('es-AR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
     });
 
     try {
-      await transporter.sendMail({
+      await getTransporter().sendMail({
         from: `"PetCare 🐾" <${process.env.SMTP_USER}>`,
         to: toEmail,
         subject: `Confirmación de Turno para ${petName}`,
@@ -60,7 +101,8 @@ export class EmailService {
             <ul>
               <li><strong>Mascota:</strong> ${petName}</li>
               <li><strong>Servicio:</strong> ${serviceName}</li>
-              <li><strong>Fecha y Hora:</strong> ${formattedDate}</li>
+              <li><strong>Fecha:</strong> ${formattedDate}</li>
+              <li><strong>Hora:</strong> ${formattedTime}</li>
             </ul>
             <p>Te esperamos a tiempo. ¡Que tengas un excelente día!</p>
           </div>
@@ -76,7 +118,7 @@ export class EmailService {
     if (!process.env.SMTP_USER) return;
 
     try {
-      await transporter.sendMail({
+      await getTransporter().sendMail({
         from: `"PetCare 🐾" <${process.env.SMTP_USER}>`,
         to: toEmail,
         subject: `Actualización de Turno para ${petName}`,

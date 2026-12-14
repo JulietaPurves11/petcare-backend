@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { AppointmentService } from '../services/appointment.service';
-import { AppointmentStatus } from '@prisma/client';
+import { AppointmentAuthorizationError, AppointmentService } from '../services/appointment.service';
+import { AppointmentStatus, Role } from '@prisma/client';
 
 export class AppointmentController {
   // Crear turno
@@ -16,6 +16,28 @@ export class AppointmentController {
       }
 
       const newAppointment = await AppointmentService.createAppointment(userId, { petId, serviceId, dateTime, notes });
+      return res.status(201).json(newAppointment);
+    } catch (error: any) {
+      return res.status(400).json({ error: error.message });
+    }
+  }
+
+  // Crear un turno desde el panel staff, asociado al dueño de la mascota
+  static async createForStaff(req: Request, res: Response) {
+    try {
+      if (!req.user) return res.status(401).json({ error: 'Usuario no autenticado.' });
+
+      const { petId, serviceId, dateTime, notes } = req.body;
+      if (!petId || !serviceId || !dateTime) {
+        return res.status(400).json({ error: 'La mascota, el servicio y la fecha son obligatorios.' });
+      }
+
+      const newAppointment = await AppointmentService.createAppointmentForStaff({
+        petId,
+        serviceId,
+        dateTime,
+        notes,
+      });
       return res.status(201).json(newAppointment);
     } catch (error: any) {
       return res.status(400).json({ error: error.message });
@@ -50,14 +72,26 @@ export class AppointmentController {
     try {
       const id = req.params.id as string;
       const { status } = req.body;
+      const requester = req.user;
 
       if (!status || !Object.values(AppointmentStatus).includes(status)) {
         return res.status(400).json({ error: 'El estado enviado no es válido.' });
       }
 
-      const updatedAppointment = await AppointmentService.updateAppointmentStatus(id, status);
+      if (!requester) {
+        return res.status(401).json({ error: 'Usuario no autenticado.' });
+      }
+
+      if (requester.role === Role.CLIENT && status !== AppointmentStatus.CANCELLED) {
+        return res.status(403).json({ error: 'Los clientes solo pueden cancelar sus turnos.' });
+      }
+
+      const updatedAppointment = await AppointmentService.updateAppointmentStatus(id, status, requester);
       return res.status(200).json(updatedAppointment);
     } catch (error: any) {
+      if (error instanceof AppointmentAuthorizationError) {
+        return res.status(403).json({ error: error.message });
+      }
       return res.status(400).json({ error: error.message });
     }
   }

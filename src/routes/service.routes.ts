@@ -13,6 +13,7 @@ router.get('/:id', ServiceController.getById);
 // Rutas protegidas exclusivamente para Administradores o Veterinarios
 router.post('/', authenticateToken, requireRole([Role.ADMIN, Role.VET]), ServiceController.create);
 router.put('/:id', authenticateToken, requireRole([Role.ADMIN, Role.VET]), ServiceController.update);
+router.patch('/:id', authenticateToken, requireRole([Role.ADMIN, Role.VET]), ServiceController.update);
 router.delete('/:id', authenticateToken, requireRole([Role.ADMIN, Role.VET]), ServiceController.delete);
 
 export default router;

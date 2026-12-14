@@ -29,7 +29,16 @@ export class ServiceService {
   }
 
   // 4. Actualizar servicio (solo Admin/Vet)
-  static async updateService(id: string, data: { name?: string; description?: string; price?: number; durationMinutes?: number }) {
+  static async updateService(
+    id: string,
+    data: {
+      name?: string;
+      description?: string | null;
+      price?: number;
+      durationMinutes?: number;
+      isActive?: boolean;
+    }
+  ) {
     await ServiceService.getServiceById(id);
 
     return prisma.service.update({

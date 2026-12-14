@@ -13,11 +13,16 @@ router.use(authenticateToken);
 router.get('/available-slots', AppointmentController.getAvailableSlots);
 
 // Rutas de cliente
+router.post('/staff', requireRole([Role.ADMIN, Role.VET]), AppointmentController.createForStaff);
 router.post('/', AppointmentController.create);
 router.get('/my-appointments', AppointmentController.getMyAppointments);
 
-// Rutas administrativas (Agenda completa y cambio de estado)
+// Agenda completa para Admin/Vet; la cancelación de clientes se valida en el controlador y servicio.
 router.get('/', requireRole([Role.ADMIN, Role.VET]), AppointmentController.getAll);
-router.patch('/:id/status', requireRole([Role.ADMIN, Role.VET]), AppointmentController.updateStatus);
+router.patch(
+  '/:id/status',
+  requireRole([Role.ADMIN, Role.VET, Role.CLIENT]),
+  AppointmentController.updateStatus
+);
 
 export default router;

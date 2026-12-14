@@ -1,0 +1,15 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const client_1 = require("@prisma/client");
+const veterinarian_controller_1 = require("../controllers/veterinarian.controller");
+const auth_middleware_1 = require("../middlewares/auth.middleware");
+const role_middleware_1 = require("../middlewares/role.middleware");
+const router = (0, express_1.Router)();
+router.use(auth_middleware_1.authenticateToken);
+router.use((0, role_middleware_1.requireRole)([client_1.Role.ADMIN]));
+router.get('/veterinarians', veterinarian_controller_1.VeterinarianController.list);
+router.post('/veterinarians', veterinarian_controller_1.VeterinarianController.create);
+router.patch('/veterinarians/:id/access', veterinarian_controller_1.VeterinarianController.setAccess);
+router.patch('/veterinarians/:id/password', veterinarian_controller_1.VeterinarianController.changePassword);
+exports.default = router;
