@@ -79,3 +79,15 @@
     POST /api/medical-records: Registrar una nueva vacuna o consulta (solo Vet/Admin).
 
     PATCH /api/medical-records/:id: Actualizar tipo, título, fechas, profesional o notas de un registro (solo Vet/Admin).
+
+Despliegue en Render
+
+    Build command: npm install && npm run build
+
+    Pre-deploy command: npx prisma migrate deploy
+
+    Start command: npm start
+
+    Variables obligatorias: DATABASE_URL, JWT_SECRET y FRONTEND_URL. Configurar NODE_ENV=production para aplicar CORS de producción. FRONTEND_URL admite varios orígenes separados por coma; el primero se usa para formar enlaces de restablecimiento.
+
+    SMTP_USER y SMTP_PASS son necesarios para la recuperación de contraseña; SMTP_HOST y SMTP_PORT son opcionales (por defecto smtp.gmail.com y 587). PORT lo proporciona Render y el servidor escucha en 0.0.0.0.

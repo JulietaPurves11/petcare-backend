@@ -128,7 +128,10 @@ class AuthService {
                 data: { tokenHash, userId: user.id, expiresAt },
             });
         });
-        const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+        const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173')
+            .split(',')[0]
+            .trim()
+            .replace(/\/+$/, '');
         const resetUrl = `${frontendUrl}/recuperar-contrasena#token=${rawToken}`;
         try {
             await email_service_1.EmailService.sendPasswordResetEmail(user.email, user.fullName, resetUrl);

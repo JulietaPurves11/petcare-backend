@@ -1,7 +1,10 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'secret_default';
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET es obligatorio para iniciar el backend.');
+}
 
 // 1. Encriptar contraseña
 export const hashPassword = async (password: string): Promise<string> => {
