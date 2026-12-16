@@ -4,6 +4,7 @@ exports.AppointmentService = exports.AppointmentAuthorizationError = void 0;
 const db_1 = require("../config/db");
 const client_1 = require("@prisma/client");
 const email_service_1 = require("./email.service");
+const clinic_time_1 = require("../utils/clinic-time");
 class AppointmentAuthorizationError extends Error {
     constructor(message) {
         super(message);
@@ -41,28 +42,26 @@ class AppointmentService {
         if (!service) {
             throw new Error('El servicio seleccionado no existe.');
         }
-        const requestedDate = new Date(data.dateTime);
-        if (Number.isNaN(requestedDate.getTime())) {
-            throw new Error('La fecha y hora del turno no son válidas.');
-        }
+        const requestedDate = (0, clinic_time_1.parseAppointmentDateTime)(data.dateTime);
         if (requestedDate.getTime() <= Date.now()) {
             throw new Error('No se puede reservar un turno en el pasado.');
         }
-        const workdayStart = new Date(requestedDate);
-        workdayStart.setHours(9, 0, 0, 0);
-        const workdayEnd = new Date(requestedDate);
-        workdayEnd.setHours(18, 0, 0, 0);
+        const requestedParts = (0, clinic_time_1.getClinicDateTimeParts)(requestedDate);
+        const clinicDate = `${requestedParts.year}-${String(requestedParts.month).padStart(2, '0')}-${String(requestedParts.day).padStart(2, '0')}`;
+        const requestedSeconds = requestedParts.hour * 3600 + requestedParts.minute * 60 + requestedParts.second;
         const appointmentEnd = new Date(requestedDate.getTime() + service.durationMinutes * 60 * 1000);
-        if (requestedDate < workdayStart || appointmentEnd > workdayEnd) {
+        const endParts = (0, clinic_time_1.getClinicDateTimeParts)(appointmentEnd);
+        const endDate = `${endParts.year}-${String(endParts.month).padStart(2, '0')}-${String(endParts.day).padStart(2, '0')}`;
+        const endSeconds = endParts.hour * 3600 + endParts.minute * 60 + endParts.second;
+        if (requestedSeconds < 9 * 3600 ||
+            endDate !== clinicDate ||
+            endSeconds > 18 * 3600) {
             throw new Error('El turno debe estar dentro del horario de atención (09:00 a 18:00).');
         }
-        const dayStart = new Date(requestedDate);
-        dayStart.setHours(0, 0, 0, 0);
-        const dayEnd = new Date(requestedDate);
-        dayEnd.setHours(23, 59, 59, 999);
+        const { dayStart, dayEnd } = (0, clinic_time_1.getClinicDayBounds)(clinicDate);
         const existingAppointments = await db_1.prisma.appointment.findMany({
             where: {
-                dateTime: { gte: dayStart, lte: dayEnd },
+                dateTime: { gte: dayStart, lt: dayEnd },
                 status: {
                     in: [client_1.AppointmentStatus.PENDING, client_1.AppointmentStatus.CONFIRMED],
                 },
@@ -176,41 +175,24 @@ class AppointmentService {
             throw new Error('Servicio no encontrado.');
         }
         const durationMs = service.durationMinutes * 60 * 1000;
-        // 2. Definir rango de horario laboral para la fecha local dada (09:00 a 18:00)
-        const [year, month, day] = dateStr.split('-').map(Number);
-        const baseDate = new Date(year, month - 1, day);
-        if (Number.isNaN(baseDate.getTime()) ||
-            baseDate.getFullYear() !== year ||
-            baseDate.getMonth() !== month - 1 ||
-            baseDate.getDate() !== day) {
-            throw new Error('La fecha solicitada no es válida.');
-        }
-        const startTime = new Date(baseDate);
-        startTime.setHours(9, 0, 0, 0);
-        const endTime = new Date(baseDate);
-        endTime.setHours(18, 0, 0, 0);
         const now = new Date();
-        const isToday = baseDate.getFullYear() === now.getFullYear() &&
-            baseDate.getMonth() === now.getMonth() &&
-            baseDate.getDate() === now.getDate();
-        // 3. Obtener turnos ya reservados para ese día
-        const dayStart = new Date(baseDate);
-        dayStart.setHours(0, 0, 0, 0);
-        const dayEnd = new Date(baseDate);
-        dayEnd.setHours(23, 59, 59, 999);
+        const todayParts = (0, clinic_time_1.getClinicDateTimeParts)(now);
+        const today = `${todayParts.year}-${String(todayParts.month).padStart(2, '0')}-${String(todayParts.day).padStart(2, '0')}`;
+        const isToday = dateStr === today;
+        const { dayStart, dayEnd } = (0, clinic_time_1.getClinicDayBounds)(dateStr);
+        const lastStartMinute = 18 * 60;
         const existingAppointments = await db_1.prisma.appointment.findMany({
             where: {
-                dateTime: { gte: dayStart, lte: dayEnd },
+                dateTime: { gte: dayStart, lt: dayEnd },
                 status: { in: [client_1.AppointmentStatus.PENDING, client_1.AppointmentStatus.CONFIRMED] },
             },
             include: {
                 service: { select: { durationMinutes: true } },
             },
         });
-        // 4. Generar bloques de horarios y filtrar los ocupados
         const availableSlots = [];
-        let currentSlot = startTime;
-        while (currentSlot.getTime() + durationMs <= endTime.getTime()) {
+        for (let startMinute = 9 * 60; startMinute + service.durationMinutes <= lastStartMinute; startMinute += service.durationMinutes) {
+            const currentSlot = (0, clinic_time_1.clinicDateTimeToDate)(dateStr, Math.floor(startMinute / 60), startMinute % 60);
             const slotEndTime = new Date(currentSlot.getTime() + durationMs);
             const isOccupied = existingAppointments.some((app) => {
                 const appStart = new Date(app.dateTime).getTime();
@@ -220,15 +202,8 @@ class AppointmentService {
                 return slotStart < appEnd && slotEnd > appStart;
             });
             if (!isOccupied && (!isToday || currentSlot.getTime() > now.getTime())) {
-                const year = currentSlot.getFullYear();
-                const month = String(currentSlot.getMonth() + 1).padStart(2, '0');
-                const day = String(currentSlot.getDate()).padStart(2, '0');
-                const hours = String(currentSlot.getHours()).padStart(2, '0');
-                const minutes = String(currentSlot.getMinutes()).padStart(2, '0');
-                const seconds = String(currentSlot.getSeconds()).padStart(2, '0');
-                availableSlots.push(`${year}-${month}-${day}T${hours}:${minutes}:${seconds}`);
+                availableSlots.push((0, clinic_time_1.formatClinicDateTime)(currentSlot));
             }
-            currentSlot = new Date(currentSlot.getTime() + durationMs);
         }
         return {
             date: dateStr,

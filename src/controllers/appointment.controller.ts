@@ -11,7 +11,14 @@ export class AppointmentController {
 
       const { petId, serviceId, dateTime, notes } = req.body;
 
-      if (!petId || !serviceId || !dateTime) {
+      if (
+        typeof petId !== 'string' ||
+        !petId ||
+        typeof serviceId !== 'string' ||
+        !serviceId ||
+        typeof dateTime !== 'string' ||
+        !dateTime
+      ) {
         return res.status(400).json({ error: 'La mascota, el servicio y la fecha son obligatorios.' });
       }
 
@@ -28,7 +35,14 @@ export class AppointmentController {
       if (!req.user) return res.status(401).json({ error: 'Usuario no autenticado.' });
 
       const { petId, serviceId, dateTime, notes } = req.body;
-      if (!petId || !serviceId || !dateTime) {
+      if (
+        typeof petId !== 'string' ||
+        !petId ||
+        typeof serviceId !== 'string' ||
+        !serviceId ||
+        typeof dateTime !== 'string' ||
+        !dateTime
+      ) {
         return res.status(400).json({ error: 'La mascota, el servicio y la fecha son obligatorios.' });
       }
 

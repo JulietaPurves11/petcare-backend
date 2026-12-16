@@ -62,11 +62,11 @@
 
     GET /api/appointments/my-appointments: Listar turnos del cliente logueado.
 
-    POST /api/appointments: El cliente reserva un turno propio; las fechas/horas pasadas se rechazan.
+    POST /api/appointments: El cliente reserva un turno propio; dateTime acepta ISO con Z/offset (los horarios ofrecidos llevan el offset de Argentina -03:00) y las fechas/horas pasadas se rechazan.
 
     POST /api/appointments/staff: ADMIN/VET agenda un turno para una mascota existente; el turno queda asociado a su dueño.
 
-    GET /api/appointments/available-slots?date=YYYY-MM-DD&serviceId=:serviceId: Consultar horarios locales disponibles entre las 09:00 y las 18:00; para hoy excluye horarios ya pasados.
+    GET /api/appointments/available-slots?date=YYYY-MM-DD&serviceId=:serviceId: Consultar horarios locales de America/Argentina/Buenos_Aires disponibles entre las 09:00 y las 18:00; devuelve cada slot como ISO con offset y para hoy excluye horarios ya pasados.
 
     GET /api/appointments: Listar todos los turnos (solo Admin/Vet), incluyendo datos del tutor y de la mascota.
 

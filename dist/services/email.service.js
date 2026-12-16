@@ -6,20 +6,38 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.EmailService = void 0;
 const nodemailer_1 = __importDefault(require("nodemailer"));
 let transporter = null;
+let transporterUser = null;
 const getTransporter = () => {
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    if (!user || !pass)
-        throw new Error('El servicio de correo no está configurado.');
-    if (!transporter) {
+    const user = process.env.SMTP_USER?.trim() || '';
+    const pass = process.env.SMTP_PASS?.trim() || '';
+    if (!user && !pass)
+        return null;
+    if (!user || !pass) {
+        throw new Error('Configura SMTP_USER y SMTP_PASS para habilitar el envío de correos.');
+    }
+    if (!transporter || transporterUser !== user) {
         transporter = nodemailer_1.default.createTransport({
             host: process.env.SMTP_HOST || 'smtp.gmail.com',
             port: Number(process.env.SMTP_PORT) || 587,
             secure: Number(process.env.SMTP_PORT) === 465,
             auth: { user, pass },
         });
+        transporterUser = user;
     }
-    return transporter;
+    return { client: transporter, user };
+};
+const logSmtpError = (event, error) => {
+    const smtpError = error && typeof error === 'object'
+        ? error
+        : null;
+    console.error(`[PetCare email] ${event} falló.`, {
+        message: typeof smtpError?.message === 'string' ? smtpError.message : String(error),
+        code: smtpError?.code,
+        command: smtpError?.command,
+        responseCode: smtpError?.responseCode,
+        host: process.env.SMTP_HOST?.trim() || 'smtp.gmail.com',
+        port: Number(process.env.SMTP_PORT) || 587,
+    });
 };
 const escapeHtml = (value) => value.replace(/[&<>"']/g, (character) => {
     const entities = {
@@ -34,11 +52,12 @@ const escapeHtml = (value) => value.replace(/[&<>"']/g, (character) => {
 class EmailService {
     // 1. Email de Bienvenida al Registrarse
     static async sendWelcomeEmail(toEmail, userName) {
-        if (!process.env.SMTP_USER)
-            return;
         try {
-            await getTransporter().sendMail({
-                from: `"PetCare 🐾" <${process.env.SMTP_USER}>`,
+            const smtp = getTransporter();
+            if (!smtp)
+                return;
+            await smtp.client.sendMail({
+                from: `"PetCare 🐾" <${smtp.user}>`,
                 to: toEmail,
                 subject: '¡Bienvenido a PetCare!',
                 html: `
@@ -53,43 +72,53 @@ class EmailService {
             });
         }
         catch (error) {
-            console.error('Error al enviar email de bienvenida:', error);
+            logSmtpError('Envío de bienvenida', error);
         }
     }
     static async sendPasswordResetEmail(toEmail, userName, resetUrl) {
-        const smtpUser = process.env.SMTP_USER;
-        if (!smtpUser || !process.env.SMTP_PASS) {
-            throw new Error('El servicio de correo no está configurado.');
+        try {
+            const smtp = getTransporter();
+            if (!smtp)
+                throw new Error('Configura SMTP_USER y SMTP_PASS para habilitar el restablecimiento por correo.');
+            await smtp.client.sendMail({
+                from: `"PetCare" <${smtp.user}>`,
+                to: toEmail,
+                subject: 'Restablece tu contraseña de PetCare',
+                html: `
+          <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1f2937;">
+            <h2 style="color: #1B5E4B;">Restablecer contraseña</h2>
+            <p>Hola ${escapeHtml(userName)}, recibimos una solicitud para cambiar la contraseña de tu cuenta de PetCare.</p>
+            <p><a href="${escapeHtml(resetUrl)}" style="display: inline-block; padding: 12px 18px; border-radius: 10px; background: #1B5E4B; color: #fff; text-decoration: none;">Crear nueva contraseña</a></p>
+            <p>El enlace vence en 30 minutos y solo puede usarse una vez. Si no solicitaste este cambio, puedes ignorar este mensaje.</p>
+            <p style="font-size: 12px; color: #6b7280;">Por seguridad, no compartas este enlace.</p>
+          </div>
+        `,
+            });
         }
-        await getTransporter().sendMail({
-            from: `"PetCare" <${smtpUser}>`,
-            to: toEmail,
-            subject: 'Restablece tu contraseña de PetCare',
-            html: `
-        <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1f2937;">
-          <h2 style="color: #1B5E4B;">Restablecer contraseña</h2>
-          <p>Hola ${escapeHtml(userName)}, recibimos una solicitud para cambiar la contraseña de tu cuenta de PetCare.</p>
-          <p><a href="${escapeHtml(resetUrl)}" style="display: inline-block; padding: 12px 18px; border-radius: 10px; background: #1B5E4B; color: #fff; text-decoration: none;">Crear nueva contraseña</a></p>
-          <p>El enlace vence en 30 minutos y solo puede usarse una vez. Si no solicitaste este cambio, puedes ignorar este mensaje.</p>
-          <p style="font-size: 12px; color: #6b7280;">Por seguridad, no compartas este enlace.</p>
-        </div>
-      `,
-        });
+        catch (error) {
+            logSmtpError('Envío de restablecimiento de contraseña', error);
+            throw error;
+        }
     }
     // 2. Email de Confirmación de Reserva de Turno
     static async sendAppointmentConfirmation(toEmail, userName, petName, serviceName, dateTime) {
-        if (!process.env.SMTP_USER)
-            return;
         const appointmentDate = new Date(dateTime);
-        const formattedDate = appointmentDate.toLocaleDateString('es-AR', { dateStyle: 'full' });
+        const formattedDate = appointmentDate.toLocaleDateString('es-AR', {
+            dateStyle: 'full',
+            timeZone: 'America/Argentina/Buenos_Aires',
+        });
         const formattedTime = appointmentDate.toLocaleTimeString('es-AR', {
+            timeZone: 'America/Argentina/Buenos_Aires',
             hour: '2-digit',
             minute: '2-digit',
             hourCycle: 'h23',
         });
         try {
-            await getTransporter().sendMail({
-                from: `"PetCare 🐾" <${process.env.SMTP_USER}>`,
+            const smtp = getTransporter();
+            if (!smtp)
+                return;
+            await smtp.client.sendMail({
+                from: `"PetCare 🐾" <${smtp.user}>`,
                 to: toEmail,
                 subject: `Confirmación de Turno para ${petName}`,
                 html: `
@@ -108,16 +137,17 @@ class EmailService {
             });
         }
         catch (error) {
-            console.error('Error al enviar email de confirmación de turno:', error);
+            logSmtpError('Envío de confirmación de turno', error);
         }
     }
     // 3. Email de Cambio de Estado del Turno
     static async sendAppointmentStatusUpdate(toEmail, userName, petName, status) {
-        if (!process.env.SMTP_USER)
-            return;
         try {
-            await getTransporter().sendMail({
-                from: `"PetCare 🐾" <${process.env.SMTP_USER}>`,
+            const smtp = getTransporter();
+            if (!smtp)
+                return;
+            await smtp.client.sendMail({
+                from: `"PetCare 🐾" <${smtp.user}>`,
                 to: toEmail,
                 subject: `Actualización de Turno para ${petName}`,
                 html: `
@@ -131,7 +161,7 @@ class EmailService {
             });
         }
         catch (error) {
-            console.error('Error al enviar email de actualización de estado:', error);
+            logSmtpError('Envío de actualización de estado del turno', error);
         }
     }
 }

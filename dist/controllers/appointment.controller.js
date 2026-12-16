@@ -11,7 +11,12 @@ class AppointmentController {
             if (!userId)
                 return res.status(401).json({ error: 'Usuario no autenticado.' });
             const { petId, serviceId, dateTime, notes } = req.body;
-            if (!petId || !serviceId || !dateTime) {
+            if (typeof petId !== 'string' ||
+                !petId ||
+                typeof serviceId !== 'string' ||
+                !serviceId ||
+                typeof dateTime !== 'string' ||
+                !dateTime) {
                 return res.status(400).json({ error: 'La mascota, el servicio y la fecha son obligatorios.' });
             }
             const newAppointment = await appointment_service_1.AppointmentService.createAppointment(userId, { petId, serviceId, dateTime, notes });
@@ -27,7 +32,12 @@ class AppointmentController {
             if (!req.user)
                 return res.status(401).json({ error: 'Usuario no autenticado.' });
             const { petId, serviceId, dateTime, notes } = req.body;
-            if (!petId || !serviceId || !dateTime) {
+            if (typeof petId !== 'string' ||
+                !petId ||
+                typeof serviceId !== 'string' ||
+                !serviceId ||
+                typeof dateTime !== 'string' ||
+                !dateTime) {
                 return res.status(400).json({ error: 'La mascota, el servicio y la fecha son obligatorios.' });
             }
             const newAppointment = await appointment_service_1.AppointmentService.createAppointmentForStaff({
