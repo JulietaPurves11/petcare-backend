@@ -28,7 +28,7 @@
 
     Antes de desplegar, aplicar las migraciones pendientes con `prisma migrate deploy`.
 
-    Para restablecimientos, configurar SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS y FRONTEND_URL.
+    Para restablecimientos, configurar BREVO_API_KEY, EMAIL_FROM y FRONTEND_URL.
 
 3. Mascotas (/api/pets)
 
@@ -90,4 +90,4 @@ Despliegue en Render
 
     Variables obligatorias: DATABASE_URL, JWT_SECRET y FRONTEND_URL. Configurar NODE_ENV=production para aplicar CORS de producción. FRONTEND_URL admite varios orígenes separados por coma; el primero se usa para formar enlaces de restablecimiento.
 
-    SMTP_USER y SMTP_PASS son necesarios para la recuperación de contraseña; SMTP_HOST y SMTP_PORT son opcionales (por defecto smtp.gmail.com y 587). PORT lo proporciona Render y el servidor escucha en 0.0.0.0.
+    BREVO_API_KEY y EMAIL_FROM (correo remitente verificado en Brevo) habilitan correos transaccionales por HTTPS, incluidos los enlaces de recuperación. Si falta alguna, el envío se omite con un aviso en consola. PORT lo proporciona Render y el servidor escucha en 0.0.0.0.
